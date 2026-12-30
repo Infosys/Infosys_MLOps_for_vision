@@ -303,12 +303,15 @@ def analyze_detections(groundtruth_details, prediction_details, iou_threshold=0.
             # Find the best matching prediction for this ground truth
             for pred_idx, pred in enumerate(predicted_data):
                 if pred["class_name"] == gt["class_name"]:
+                    # Track the global index; a prediction can match only one ground truth
+                    global_index = next(i for i, p in enumerate(prediction_details) if p is pred)
+                    if global_index in used_predictions:
+                        continue
                     iou = calculate_iou(gt["bounding_box"], pred["bounding_box"])
                     if iou > best_iou:
                         best_iou = iou
                         best_prediction = pred
-                        # Track the global index
-                        best_pred_index = next(i for i, p in enumerate(prediction_details) if p is pred)
+                        best_pred_index = global_index
             
             if best_prediction and best_iou >= iou_threshold:
                 # This is a correct detection (TP)
@@ -323,16 +326,12 @@ def analyze_detections(groundtruth_details, prediction_details, iou_threshold=0.
                     "iou": best_iou
                 })
             elif best_prediction and best_prediction["class_name"] == gt["class_name"]:
-                # FIXED: Same class prediction with low IoU should still be TP, not FP
-                used_predictions.add(best_pred_index)
-                correct_detection_list.append({
+                # Same class prediction with IoU below iou_threshold: the object was not found
+                missed_prediction_list.append({
                     "image_name": gt["image_name"],
                     "category": gt["category"],
                     "class_name": gt["class_name"],
-                    "gt_bbox": gt["bounding_box"],
-                    "pred_bbox": best_prediction["bounding_box"],
-                    "confidence_score": best_prediction.get("confidence_score", None),
-                    "iou": best_iou
+                    "gt_bbox": gt["bounding_box"]
                 })
             else:
                 # No good match found or different class
