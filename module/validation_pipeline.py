@@ -4636,23 +4636,24 @@ class IVAValidationPipeline:
         try:
             if bbox_type == 'bench':
                 # Extract bench bounding box (Ground Truth)
+                # inference_images writes corners [x1, y1, x2, y2] into these columns
                 x = result.get('Bench-X', 0)
                 y = result.get('Bench-Y', 0) 
-                w = result.get('Bench-Width', 0)
-                h = result.get('Bench-Height', 0)
+                x2 = result.get('Bench-Width', 0)
+                y2 = result.get('Bench-Height', 0)
             else:  # pred
                 # Extract prediction bounding box
                 x = result.get('Pred-X', 0)
                 y = result.get('Pred-Y', 0)
-                w = result.get('Pred-Width', 0) 
-                h = result.get('Pred-Height', 0)
+                x2 = result.get('Pred-Width', 0) 
+                y2 = result.get('Pred-Height', 0)
             
             # Convert to [x_min, y_min, x_max, y_max] format
-            if x and y and w and h:
-                x, y, w, h = float(x), float(y), float(w), float(h)
+            if x and y and x2 and y2:
+                x, y, x2, y2 = float(x), float(y), float(x2), float(y2)
                 
                 # Debug: Print the raw coordinates (reduced output)
-                # print(f"Debug - Raw bbox coords: x={x}, y={y}, w={w}, h={h}")
+                # print(f"Debug - Raw bbox coords: x={x}, y={y}, x2={x2}, y2={y2}")
                 
                 # Get image dimensions from the result
                 image_name = result.get('image_name', '')
@@ -4669,19 +4670,19 @@ class IVAValidationPipeline:
                                 # print(f"Debug - Image dimensions: {img_width}x{img_height}")
                                 
                                 # Check if coordinates are normalized (between 0 and 1)
-                                if x <= 1.0 and y <= 1.0 and w <= 1.0 and h <= 1.0:
+                                if x <= 1.0 and y <= 1.0 and x2 <= 1.0 and y2 <= 1.0:
                                     # Coordinates are normalized, convert to pixels
                                     x_min = int(x * img_width)
                                     y_min = int(y * img_height)
-                                    x_max = int((x + w) * img_width)
-                                    y_max = int((y + h) * img_height)
+                                    x_max = int(x2 * img_width)
+                                    y_max = int(y2 * img_height)
                                     # print(f"Debug - Normalized -> Pixel: ({x_min}, {y_min}, {x_max}, {y_max})")
                                 else:
                                     # Coordinates are already in pixels
                                     x_min = int(x)
                                     y_min = int(y)
-                                    x_max = int(x + w)
-                                    y_max = int(y + h)
+                                    x_max = int(x2)
+                                    y_max = int(y2)
                                     # print(f"Debug - Already pixels: ({x_min}, {y_min}, {x_max}, {y_max})")
                                 
                                 return [x_min, y_min, x_max, y_max]
@@ -4689,7 +4690,7 @@ class IVAValidationPipeline:
                         print(f"Error getting image dimensions for {image_name}: {e}")
                 
                 # Fallback: assume coordinates are already in pixels
-                fallback_coords = [int(x), int(y), int(x + w), int(y + h)]
+                fallback_coords = [int(x), int(y), int(x2), int(y2)]
                 # print(f"Debug - Fallback coords: {fallback_coords}")
                 return fallback_coords
             return []
